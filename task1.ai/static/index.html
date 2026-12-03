@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SupportDesk ER Prototype — Customer Support Ticket System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">SD</div>
+        <div>
+          <div class="brand-title">SupportDesk</div>
+          <div class="brand-sub">ER Relational Prototype</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="tickets">
+          <span class="nav-dot"></span>
+          <span>Support Tickets</span>
+          <span class="nav-count" id="nav-ticket-count">0</span>
+        </button>
+        <button class="nav-item" data-view="directory">
+          <span class="nav-dot"></span>
+          <span>Customers &amp; Products</span>
+          <span class="nav-count" id="nav-entity-count">0</span>
+        </button>
+        <button class="nav-item" data-view="analytics">
+          <span class="nav-dot"></span>
+          <span>SLA &amp; Analytics</span>
+        </button>
+        <button class="nav-item" data-view="schema">
+          <span class="nav-dot"></span>
+          <span>ER Schema &amp; Lookups</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mode-pill" id="storage-mode-pill">Connecting...</div>
+        <button class="btn btn-ghost btn-sm" id="reset-db-btn" title="Restore seed data">
+          Reset Demo Data
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Support Tickets</h1>
+          <p class="subtitle" id="view-subtitle">
+            Manage SUPPORT_TICKET records linked across CUSTOMER, PRODUCT, and lookup entities.
+          </p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" id="open-new-ticket-btn">+ New Ticket</button>
+        </div>
+      </header>
+
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <!-- VIEW 1: SUPPORT TICKETS -->
+      <section id="view-tickets" class="view active">
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="card toolbar-card">
+          <div class="filters-row">
+            <input
+              type="search"
+              id="filter-search"
+              class="input search-input"
+              placeholder="Search subject, description, customer, or product..."
+            />
+            <select id="filter-status" class="select"></select>
+            <select id="filter-priority" class="select"></select>
+            <select id="filter-type" class="select"></select>
+            <select id="filter-channel" class="select"></select>
+            <button class="btn btn-ghost btn-sm" id="clear-filters-btn">Clear</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Subject &amp; Product</th>
+                  <th>Customer</th>
+                  <th>Type</th>
+                  <th>Channel</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>FRT / TTR</th>
+                  <th>CSAT</th>
+                </tr>
+              </thead>
+              <tbody id="tickets-tbody"></tbody>
+            </table>
+          </div>
+          <div id="tickets-empty" class="empty-state hidden">
+            No support tickets match the active filters.
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: CUSTOMERS & PRODUCTS -->
+      <section id="view-directory" class="view">
+        <div class="split-grid">
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h2>CUSTOMER</h2>
+                <p class="muted">Unique email enforced (`customerEmail` UK)</p>
+              </div>
+              <span class="badge badge-neutral" id="customer-total-badge">0 rows</span>
+            </div>
+
+            <form id="customer-form" class="inline-form">
+              <div class="form-grid-2">
+                <label>
+                  <span>customerName *</span>
+                  <input class="input" name="customerName" required placeholder="e.g. Kabir Kapoor" />
+                </label>
+                <label>
+                  <span>customerEmail (UK) *</span>
+                  <input class="input" type="email" name="customerEmail" required placeholder="kabir@example.com" />
+                </label>
+                <label>
+                  <span>customerAge *</span>
+                  <input class="input" type="number" name="customerAge" min="0" max="120" required value="30" />
+                </label>
+                <label>
+                  <span>customerGender *</span>
+                  <select class="select" name="customerGender" required>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Non-binary">Non-binary</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                  </select>
+                </label>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="submit">+ Add Customer</button>
+            </form>
+
+            <div class="table-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name &amp; Email</th>
+                    <th>Age</th>
+                    <th>Gender</th>
+                    <th>Tickets</th>
+                  </tr>
+                </thead>
+                <tbody id="customers-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-header">
+              <div>
+                <h2>PRODUCT</h2>
+                <p class="muted">Catalog items linked via `productID` FK</p>
+              </div>
+              <span class="badge badge-neutral" id="product-total-badge">0 rows</span>
+            </div>
+
+            <form id="product-form" class="inline-form">
+              <div class="form-grid-2">
+                <label>
+                  <span>productName *</span>
+                  <input class="input" name="productName" required placeholder="e.g. SoundBar Max" />
+                </label>
+                <label>
+                  <span>dateOfPurchase *</span>
+                  <input class="input" type="date" name="dateOfPurchase" required />
+                </label>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="submit">+ Add Product</button>
+            </form>
+
+            <div class="table-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Product Name</th>
+                    <th>Date of Purchase</th>
+                    <th>Tickets</th>
+                  </tr>
+                </thead>
+                <tbody id="products-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: ANALYTICS -->
+      <section id="view-analytics" class="view">
+        <div class="analytics-grid" id="analytics-grid"></div>
+      </section>
+
+      <!-- VIEW 4: ER SCHEMA & LOOKUPS -->
+      <section id="view-schema" class="view">
+        <div class="card panel">
+          <div class="panel-header">
+            <div>
+              <h2>Entity-Relationship Architecture</h2>
+              <p class="muted">All 7 tables, primary keys (PK), foreign keys (FK), unique constraints (UK), and live counts</p>
+            </div>
+          </div>
+          <div class="er-board" id="er-board"></div>
+        </div>
+
+        <div class="lookups-grid" id="lookups-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- NEW TICKET MODAL -->
+  <div class="modal-backdrop hidden" id="new-ticket-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="new-ticket-title">
+      <div class="modal-header">
+        <h2 id="new-ticket-title">Create New Support Ticket</h2>
+        <button class="icon-btn" id="close-new-ticket-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="new-ticket-form" class="modal-body">
+        <div class="form-grid-2">
+          <label>
+            <span>Customer (`customerID`) *</span>
+            <select class="select" name="customerID" id="new-customerID" required></select>
+          </label>
+          <label>
+            <span>Product (`productID`) *</span>
+            <select class="select" name="productID" id="new-productID" required></select>
+          </label>
+          <label>
+            <span>Type (`ticketTypeID`) *</span>
+            <select class="select" name="ticketTypeID" id="new-ticketTypeID" required></select>
+          </label>
+          <label>
+            <span>Channel (`ticketChannelID`) *</span>
+            <select class="select" name="ticketChannelID" id="new-ticketChannelID" required></select>
+          </label>
+          <label>
+            <span>Status (`ticketStatusID`) *</span>
+            <select class="select" name="ticketStatusID" id="new-ticketStatusID" required></select>
+          </label>
+          <label>
+            <span>Priority (`ticketPriorityID`) *</span>
+            <select class="select" name="ticketPriorityID" id="new-ticketPriorityID" required></select>
+          </label>
+        </div>
+        <label>
+          <span>Subject (`ticketSubject`) *</span>
+          <input class="input" name="ticketSubject" required placeholder="Short summary of the issue" />
+        </label>
+        <label>
+          <span>Description (`ticketDescription`) *</span>
+          <textarea class="textarea" name="ticketDescription" rows="3" required placeholder="Detailed description from customer..."></textarea>
+        </label>
+        <div class="form-grid-3">
+          <label>
+            <span>First Response (min)</span>
+            <input class="input" type="number" min="0" name="firstResponseTime" value="0" />
+          </label>
+          <label>
+            <span>Resolution Time (min)</span>
+            <input class="input" type="number" min="0" name="timeToResolution" value="0" />
+          </label>
+          <label>
+            <span>CSAT (1–5, optional)</span>
+            <select class="select" name="customerSatisfactionRating">
+              <option value="">Not rated</option>
+              <option value="5">5 - Very Satisfied</option>
+              <option value="4">4 - Satisfied</option>
+              <option value="3">3 - Neutral</option>
+              <option value="2">2 - Unsatisfied</option>
+              <option value="1">1 - Very Unsatisfied</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancel-new-ticket-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TICKET DETAIL / EDIT DRAWER -->
+  <div class="drawer-backdrop hidden" id="ticket-drawer-backdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-ticket-title">
+      <div class="modal-header">
+        <div>
+          <span class="muted mono" id="drawer-ticket-id">Ticket #</span>
+          <h2 id="drawer-ticket-title">Ticket Details</h2>
+        </div>
+        <button class="icon-btn" id="close-drawer-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="edit-ticket-form" class="drawer-body">
+        <div class="entity-summary" id="drawer-entity-summary"></div>
+
+        <label>
+          <span>Subject (`ticketSubject`)</span>
+          <input class="input" name="ticketSubject" id="edit-ticketSubject" required />
+        </label>
+
+        <label>
+          <span>Description (`ticketDescription`)</span>
+          <textarea class="textarea" name="ticketDescription" id="edit-ticketDescription" rows="3" required></textarea>
+        </label>
+
+        <div class="form-grid-2">
+          <label>
+            <span>Customer</span>
+            <select class="select" name="customerID" id="edit-customerID"></select>
+          </label>
+          <label>
+            <span>Product</span>
+            <select class="select" name="productID" id="edit-productID"></select>
+          </label>
+          <label>
+            <span>Type</span>
+            <select class="select" name="ticketTypeID" id="edit-ticketTypeID"></select>
+          </label>
+          <label>
+            <span>Channel</span>
+            <select class="select" name="ticketChannelID" id="edit-ticketChannelID"></select>
+          </label>
+          <label>
+            <span>Status</span>
+            <select class="select" name="ticketStatusID" id="edit-ticketStatusID"></select>
+          </label>
+          <label>
+            <span>Priority</span>
+            <select class="select" name="ticketPriorityID" id="edit-ticketPriorityID"></select>
+          </label>
+        </div>
+
+        <label>
+          <span>Resolution (`resolution`)</span>
+          <textarea class="textarea" name="resolution" id="edit-resolution" rows="3" placeholder="Document steps taken to resolve the ticket..."></textarea>
+        </label>
+
+        <div class="form-grid-3">
+          <label>
+            <span>FRT (min)</span>
+            <input class="input" type="number" min="0" name="firstResponseTime" id="edit-firstResponseTime" />
+          </label>
+          <label>
+            <span>TTR (min)</span>
+            <input class="input" type="number" min="0" name="timeToResolution" id="edit-timeToResolution" />
+          </label>
+          <label>
+            <span>CSAT Rating</span>
+            <select class="select" name="customerSatisfactionRating" id="edit-customerSatisfactionRating">
+              <option value="">Not rated</option>
+              <option value="5">5 ★</option>
+              <option value="4">4 ★</option>
+              <option value="3">3 ★</option>
+              <option value="2">2 ★</option>
+              <option value="1">1 ★</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="btn btn-danger" id="delete-ticket-btn">Delete Ticket</button>
+          <div class="spacer"></div>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
